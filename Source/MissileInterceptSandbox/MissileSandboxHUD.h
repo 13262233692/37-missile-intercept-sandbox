@@ -26,6 +26,9 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "HUD|Display")
     bool bShowOrbital = true;
 
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "HUD|Display")
+    bool bShowGuidance = true;
+
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "HUD|Style")
     FLinearColor TextColor = FLinearColor(0.0f, 1.0f, 0.0f, 1.0f);
 
@@ -40,6 +43,8 @@ private:
     void DrawAtmospherePanel();
     void DrawForcesPanel();
     void DrawOrbitalPanel();
+    void DrawGuidancePanel();
+    void DrawEngagementStatus();
 
     float PanelMarginX = 20.0f;
     float PanelMarginY = 20.0f;
@@ -49,4 +54,7 @@ private:
 
     UPROPERTY()
     class AMissilePawn* TrackedMissile;
+
+    UPROPERTY()
+    class AKKVInterceptorPawn* TrackedKKV;
 };
