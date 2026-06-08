@@ -11,19 +11,19 @@ struct FAeroForces
     GENERATED_BODY()
 
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Aerodynamics")
-    FVector DragForce_Body = FVector::ZeroVector;
+    FVector3d DragForce_Body = FVector3d::ZeroVector;
 
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Aerodynamics")
-    FVector LiftForce_Body = FVector::ZeroVector;
+    FVector3d LiftForce_Body = FVector3d::ZeroVector;
 
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Aerodynamics")
-    FVector SideForce_Body = FVector::ZeroVector;
+    FVector3d SideForce_Body = FVector3d::ZeroVector;
 
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Aerodynamics")
-    FVector TotalForce_Body = FVector::ZeroVector;
+    FVector3d TotalForce_Body = FVector3d::ZeroVector;
 
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Aerodynamics")
-    FVector TotalForce_World = FVector::ZeroVector;
+    FVector3d TotalForce_World = FVector3d::ZeroVector;
 
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Aerodynamics")
     double DragCoefficient = 0.0;
@@ -53,16 +53,16 @@ struct FMomentForces
     GENERATED_BODY()
 
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Aerodynamics")
-    FVector PitchMoment_Body = FVector::ZeroVector;
+    FVector3d PitchMoment_Body = FVector3d::ZeroVector;
 
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Aerodynamics")
-    FVector YawMoment_Body = FVector::ZeroVector;
+    FVector3d YawMoment_Body = FVector3d::ZeroVector;
 
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Aerodynamics")
-    FVector RollMoment_Body = FVector::ZeroVector;
+    FVector3d RollMoment_Body = FVector3d::ZeroVector;
 
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Aerodynamics")
-    FVector TotalMoment_Body = FVector::ZeroVector;
+    FVector3d TotalMoment_Body = FVector3d::ZeroVector;
 };
 
 UCLASS(ClassGroup = (MissileSandbox), meta = (BlueprintSpawnableComponent))
@@ -80,14 +80,14 @@ public:
 
     UFUNCTION(BlueprintCallable, Category = "Aerodynamics")
     FAeroForces ComputeAerodynamicForces(
-        const FVector& Velocity_World,
-        const FQuat& Orientation,
+        const FVector3d& Velocity_World,
+        const FQuat4d& Orientation,
         double AltitudeMeters
     );
 
     UFUNCTION(BlueprintCallable, Category = "Aerodynamics")
     FMomentForces ComputeAerodynamicMoments(
-        const FVector& AngularVelocity_Body,
+        const FVector3d& AngularVelocity_Body,
         const FAeroForces& AeroForces
     );
 
@@ -150,10 +150,10 @@ private:
     UISAtmosphereModel* AtmosphereModel = nullptr;
 
     void ComputeAngleOfAttackAndSideslip(
-        const FVector& Velocity_Body,
+        const FVector3d& Velocity_Body,
         double& OutAlpha,
         double& OutBeta
     ) const;
 
-    FVector TransformBodyToWorld(const FVector& BodyVec, const FQuat& Orientation) const;
+    FVector3d TransformBodyToWorld(const FVector3d& BodyVec, const FQuat4d& Orientation) const;
 };

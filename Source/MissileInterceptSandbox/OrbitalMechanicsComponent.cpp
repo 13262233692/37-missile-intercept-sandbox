@@ -5,7 +5,7 @@ UOrbitalMechanicsComponent::UOrbitalMechanicsComponent()
 {
     PrimaryComponentTick.bCanEverTick = true;
     PrimaryComponentTick.TickGroup = TG_PrePhysics;
-    ExternalAcceleration = FVector::ZeroVector;
+    ExternalAcceleration = FVector3d::ZeroVector;
 }
 
 void UOrbitalMechanicsComponent::BeginPlay()
@@ -13,27 +13,27 @@ void UOrbitalMechanicsComponent::BeginPlay()
     Super::BeginPlay();
 }
 
-void UOrbitalMechanicsComponent::InitializeState(const FVector& InitialPositionECI, const FVector& InitialVelocityECI, double InitialMass)
+void UOrbitalMechanicsComponent::InitializeState(const FVector3d& InitialPositionECI, const FVector3d& InitialVelocityECI, double InitialMass)
 {
     CurrentState.Position_ECI = InitialPositionECI;
     CurrentState.Velocity_ECI = InitialVelocityECI;
-    CurrentState.Acceleration_ECI = FVector::ZeroVector;
+    CurrentState.Acceleration_ECI = FVector3d::ZeroVector;
     CurrentState.Mass = InitialMass;
 }
 
-FVector UOrbitalMechanicsComponent::ComputeCentralGravity(const FVector& Position) const
+FVector3d UOrbitalMechanicsComponent::ComputeCentralGravity(const FVector3d& Position) const
 {
-    double R = Position.Size();
-    if (R < 1.0) return FVector::ZeroVector;
+    double R = Position.Length();
+    if (R < 1.0) return FVector3d::ZeroVector;
 
     double R3 = R * R * R;
     return -EarthGravitationalParameter / R3 * Position;
 }
 
-FVector UOrbitalMechanicsComponent::ComputeJ2Perturbation(const FVector& Position) const
+FVector3d UOrbitalMechanicsComponent::ComputeJ2Perturbation(const FVector3d& Position) const
 {
-    double R = Position.Size();
-    if (R < 1.0) return FVector::ZeroVector;
+    double R = Position.Length();
+    if (R < 1.0) return FVector3d::ZeroVector;
 
     double R2 = R * R;
     double R5 = R2 * R2 * R;
@@ -45,24 +45,24 @@ FVector UOrbitalMechanicsComponent::ComputeJ2Perturbation(const FVector& Positio
     double Ay = Factor * Position.Y * (1.0 - 5.0 * Z2OverR2);
     double Az = Factor * Position.Z * (3.0 - 5.0 * Z2OverR2);
 
-    return FVector(Ax, Ay, Az);
+    return FVector3d(Ax, Ay, Az);
 }
 
-FVector UOrbitalMechanicsComponent::ComputeCoriolisAcceleration(const FVector& Velocity) const
+FVector3d UOrbitalMechanicsComponent::ComputeCoriolisAcceleration(const FVector3d& Velocity) const
 {
-    FVector OmegaVec(0.0, 0.0, EarthRotationRate);
-    return -2.0 * FVector::CrossProduct(OmegaVec, Velocity);
+    FVector3d OmegaVec(0.0, 0.0, EarthRotationRate);
+    return -2.0 * FVector3d::CrossProduct(OmegaVec, Velocity);
 }
 
-FVector UOrbitalMechanicsComponent::ComputeCentrifugalAcceleration(const FVector& Position) const
+FVector3d UOrbitalMechanicsComponent::ComputeCentrifugalAcceleration(const FVector3d& Position) const
 {
-    FVector OmegaVec(0.0, 0.0, EarthRotationRate);
-    return -FVector::CrossProduct(OmegaVec, FVector::CrossProduct(OmegaVec, Position));
+    FVector3d OmegaVec(0.0, 0.0, EarthRotationRate);
+    return -FVector3d::CrossProduct(OmegaVec, FVector3d::CrossProduct(OmegaVec, Position));
 }
 
-FVector UOrbitalMechanicsComponent::ComputeTotalAcceleration(const FVector& Position, const FVector& Velocity) const
+FVector3d UOrbitalMechanicsComponent::ComputeTotalAcceleration(const FVector3d& Position, const FVector3d& Velocity) const
 {
-    FVector Accel = ComputeCentralGravity(Position);
+    FVector3d Accel = ComputeCentralGravity(Position);
 
     if (bEnableJ2Perturbation)
     {
@@ -86,30 +86,30 @@ FVector UOrbitalMechanicsComponent::ComputeTotalAcceleration(const FVector& Posi
 
 void UOrbitalMechanicsComponent::RK4Step(double dt)
 {
-    FVector P0 = CurrentState.Position_ECI;
-    FVector V0 = CurrentState.Velocity_ECI;
+    FVector3d P0 = CurrentState.Position_ECI;
+    FVector3d V0 = CurrentState.Velocity_ECI;
 
-    FVector A1 = ComputeTotalAcceleration(P0, V0);
-    FVector K1V = A1;
-    FVector K1P = V0;
+    FVector3d A1 = ComputeTotalAcceleration(P0, V0);
+    FVector3d K1V = A1;
+    FVector3d K1P = V0;
 
-    FVector P2 = P0 + 0.5 * dt * K1P;
-    FVector V2 = V0 + 0.5 * dt * K1V;
-    FVector A2 = ComputeTotalAcceleration(P2, V2);
-    FVector K2V = A2;
-    FVector K2P = V2;
+    FVector3d P2 = P0 + 0.5 * dt * K1P;
+    FVector3d V2 = V0 + 0.5 * dt * K1V;
+    FVector3d A2 = ComputeTotalAcceleration(P2, V2);
+    FVector3d K2V = A2;
+    FVector3d K2P = V2;
 
-    FVector P3 = P0 + 0.5 * dt * K2P;
-    FVector V3 = V0 + 0.5 * dt * K2V;
-    FVector A3 = ComputeTotalAcceleration(P3, V3);
-    FVector K3V = A3;
-    FVector K3P = V3;
+    FVector3d P3 = P0 + 0.5 * dt * K2P;
+    FVector3d V3 = V0 + 0.5 * dt * K2V;
+    FVector3d A3 = ComputeTotalAcceleration(P3, V3);
+    FVector3d K3V = A3;
+    FVector3d K3P = V3;
 
-    FVector P4 = P0 + dt * K3P;
-    FVector V4 = V0 + dt * K3V;
-    FVector A4 = ComputeTotalAcceleration(P4, V4);
-    FVector K4V = A4;
-    FVector K4P = V4;
+    FVector3d P4 = P0 + dt * K3P;
+    FVector3d V4 = V0 + dt * K3V;
+    FVector3d A4 = ComputeTotalAcceleration(P4, V4);
+    FVector3d K4V = A4;
+    FVector3d K4P = V4;
 
     CurrentState.Position_ECI = P0 + (dt / 6.0) * (K1P + 2.0 * K2P + 2.0 * K3P + K4P);
     CurrentState.Velocity_ECI = V0 + (dt / 6.0) * (K1V + 2.0 * K2V + 2.0 * K3V + K4V);
@@ -130,21 +130,21 @@ void UOrbitalMechanicsComponent::TickComponent(float DeltaTime, ELevelTick TickT
     }
 
     CurrentAltitude = GetAltitudeAboveEllipsoid(CurrentState.Position_ECI);
-    CurrentSpeed = CurrentState.Velocity_ECI.Size();
-    GravitationalAccelMag = CurrentState.Acceleration_ECI.Size();
+    CurrentSpeed = CurrentState.Velocity_ECI.Length();
+    GravitationalAccelMag = CurrentState.Acceleration_ECI.Length();
 }
 
-FVector UOrbitalMechanicsComponent::GetGravityAcceleration(const FVector& Position) const
+FVector3d UOrbitalMechanicsComponent::GetGravityAcceleration(const FVector3d& Position) const
 {
     return ComputeCentralGravity(Position);
 }
 
-double UOrbitalMechanicsComponent::GetGeocentricRadius(const FVector& PositionECI) const
+double UOrbitalMechanicsComponent::GetGeocentricRadius(const FVector3d& PositionECI) const
 {
-    return PositionECI.Size();
+    return PositionECI.Length();
 }
 
-double UOrbitalMechanicsComponent::GetAltitudeAboveEllipsoid(const FVector& PositionECI) const
+double UOrbitalMechanicsComponent::GetAltitudeAboveEllipsoid(const FVector3d& PositionECI) const
 {
     double X = PositionECI.X;
     double Y = PositionECI.Y;

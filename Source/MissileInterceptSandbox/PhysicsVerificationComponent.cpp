@@ -47,17 +47,17 @@ bool UPhysicsVerificationComponent::VerifyJ2Perturbation()
     double J2 = 1.08263e-3;
     double GM = 3.986004418e14;
 
-    FVector EquatorPos(Re, 0.0, 0.0);
-    double R = EquatorPos.Size();
+    FVector3d EquatorPos(Re, 0.0, 0.0);
+    double R = EquatorPos.Length();
     double R5 = R * R * R * R * R;
     double Factor = 1.5 * J2 * GM * Re * Re / R5;
 
-    FVector J2Accel(Factor * EquatorPos.X * (1.0 - 0.0),
-                    Factor * EquatorPos.Y * (1.0 - 0.0),
-                    Factor * EquatorPos.Z * (3.0 - 0.0));
+    FVector3d J2Accel(Factor * EquatorPos.X * (1.0 - 0.0),
+                      Factor * EquatorPos.Y * (1.0 - 0.0),
+                      Factor * EquatorPos.Z * (3.0 - 0.0));
 
-    bool bPassed = J2Accel.X != 0.0 && J2Accel.Size() > 0.0;
-    ReportTest(TEXT("J2 Perturbation at Equator"),
+    bool bPassed = J2Accel.X != 0.0 && J2Accel.Length() > 0.0;
+    ReportTest(TEXT("J2 Perturbation at Equator (F64)"),
         bPassed,
         FString::Printf(TEXT("J2 accel=(%.6f, %.6f, %.6f) m/s2"), J2Accel.X, J2Accel.Y, J2Accel.Z));
 
@@ -70,54 +70,54 @@ bool UPhysicsVerificationComponent::VerifyRK4Integration()
     double Re = 6378137.0;
 
     double Vcircular = FMath::Sqrt(GM / Re);
-    FVector Pos0(Re, 0.0, 0.0);
-    FVector Vel0(0.0, Vcircular, 0.0);
+    FVector3d Pos0(Re, 0.0, 0.0);
+    FVector3d Vel0(0.0, Vcircular, 0.0);
 
-    auto ComputeAccel = [&](const FVector& P, const FVector& V) -> FVector {
-        double R = P.Size();
+    auto ComputeAccel = [&](const FVector3d& P, const FVector3d& V) -> FVector3d {
+        double R = P.Length();
         double R3 = R * R * R;
         return -GM / R3 * P;
     };
 
     double dt = 1.0;
     int32 Steps = 5400;
-    FVector P = Pos0, V = Vel0;
+    FVector3d P = Pos0, V = Vel0;
 
     for (int32 i = 0; i < Steps; ++i)
     {
-        FVector A1 = ComputeAccel(P, V);
-        FVector K1P = V;
-        FVector K1V = A1;
+        FVector3d A1 = ComputeAccel(P, V);
+        FVector3d K1P = V;
+        FVector3d K1V = A1;
 
-        FVector P2 = P + 0.5 * dt * K1P;
-        FVector V2 = V + 0.5 * dt * K1V;
-        FVector A2 = ComputeAccel(P2, V2);
-        FVector K2P = V2;
-        FVector K2V = A2;
+        FVector3d P2 = P + 0.5 * dt * K1P;
+        FVector3d V2 = V + 0.5 * dt * K1V;
+        FVector3d A2 = ComputeAccel(P2, V2);
+        FVector3d K2P = V2;
+        FVector3d K2V = A2;
 
-        FVector P3 = P + 0.5 * dt * K2P;
-        FVector V3 = V + 0.5 * dt * K2V;
-        FVector A3 = ComputeAccel(P3, V3);
-        FVector K3P = V3;
-        FVector K3V = A3;
+        FVector3d P3 = P + 0.5 * dt * K2P;
+        FVector3d V3 = V + 0.5 * dt * K2V;
+        FVector3d A3 = ComputeAccel(P3, V3);
+        FVector3d K3P = V3;
+        FVector3d K3V = A3;
 
-        FVector P4 = P + dt * K3P;
-        FVector V4 = V + dt * K3V;
-        FVector A4 = ComputeAccel(P4, V4);
-        FVector K4P = V4;
-        FVector K4V = A4;
+        FVector3d P4 = P + dt * K3P;
+        FVector3d V4 = V + dt * K3V;
+        FVector3d A4 = ComputeAccel(P4, V4);
+        FVector3d K4P = V4;
+        FVector3d K4V = A4;
 
         P = P + (dt / 6.0) * (K1P + 2.0 * K2P + 2.0 * K3P + K4P);
         V = V + (dt / 6.0) * (K1V + 2.0 * K2V + 2.0 * K3V + K4V);
     }
 
-    double RadiusError = FMath::Abs(P.Size() - Re) / Re;
-    bool bPassed = RadiusError < 0.01;
+    double RadiusError = FMath::Abs(P.Length() - Re) / Re;
+    bool bPassed = RadiusError < 0.0001;
 
-    ReportTest(TEXT("RK4 Circular Orbit Conservation"),
+    ReportTest(TEXT("RK4 F64 Circular Orbit Conservation"),
         bPassed,
-        FString::Printf(TEXT("Radius error=%.6f%% (R_final=%.1f m, R_expected=%.1f m)"),
-            RadiusError * 100.0, P.Size(), Re));
+        FString::Printf(TEXT("Radius error=%.8f%% (R_final=%.6f m, R_expected=%.6f m)"),
+            RadiusError * 100.0, P.Length(), Re));
 
     return bPassed;
 }
@@ -179,7 +179,7 @@ void UPhysicsVerificationComponent::RunAllVerificationTests()
     TestsPassed = 0;
     TestsFailed = 0;
 
-    UE_LOG(LogMissileSandbox, Log, TEXT("========== PHYSICS VERIFICATION START =========="));
+    UE_LOG(LogMissileSandbox, Log, TEXT("========== PHYSICS VERIFICATION START (F64 PIPELINE) =========="));
 
     VerifyCentralGravity();
     VerifyJ2Perturbation();

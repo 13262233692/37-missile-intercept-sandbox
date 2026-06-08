@@ -18,7 +18,7 @@ void UAerodynamicsComponent::Initialize(UISAtmosphereModel* InAtmosphereModel)
 }
 
 void UAerodynamicsComponent::ComputeAngleOfAttackAndSideslip(
-    const FVector& Velocity_Body,
+    const FVector3d& Velocity_Body,
     double& OutAlpha,
     double& OutBeta) const
 {
@@ -134,8 +134,8 @@ double UAerodynamicsComponent::ComputeLiftCoefficient(double Mach, double Alpha)
 }
 
 FAeroForces UAerodynamicsComponent::ComputeAerodynamicForces(
-    const FVector& Velocity_World,
-    const FQuat& Orientation,
+    const FVector3d& Velocity_World,
+    const FQuat4d& Orientation,
     double AltitudeMeters)
 {
     FAeroForces Forces;
@@ -145,7 +145,7 @@ FAeroForces UAerodynamicsComponent::ComputeAerodynamicForces(
         return Forces;
     }
 
-    double VelocityMag = Velocity_World.Size();
+    double VelocityMag = Velocity_World.Length();
     if (VelocityMag < 0.01)
     {
         return Forces;
@@ -161,14 +161,14 @@ FAeroForces UAerodynamicsComponent::ComputeAerodynamicForces(
     Forces.MachNumber = AtmosphereModel->ComputeMachNumber(VelocityMag, AltitudeMeters);
     Forces.DynamicPressure = 0.5 * CurrentAtmosphere.Density * VelocityMag * VelocityMag;
 
-    FVector Velocity_Body = Orientation.Inverse() * Velocity_World;
+    FVector3d Velocity_Body = Orientation.Inverse() * Velocity_World;
 
     double Alpha = 0.0, Beta = 0.0;
     ComputeAngleOfAttackAndSideslip(Velocity_Body, Alpha, Beta);
     Forces.AngleOfAttack = Alpha;
     Forces.SideslipAngle = Beta;
 
-    double VelMagBody = Velocity_Body.Size();
+    double VelMagBody = Velocity_Body.Length();
     if (VelMagBody < 0.01) return Forces;
 
     Forces.ReynoldsNumber = CurrentAtmosphere.Density * VelMagBody * ReferenceLength / CurrentAtmosphere.DynamicViscosity;
@@ -192,18 +192,18 @@ FAeroForces UAerodynamicsComponent::ComputeAerodynamicForces(
 
     double Q_S = Forces.DynamicPressure * ReferenceArea;
 
-    FVector DragDir_Body = -Velocity_Body.GetSafeNormal();
+    FVector3d DragDir_Body = -Velocity_Body.GetSafeNormal();
     Forces.DragForce_Body = CdTotal * Q_S * DragDir_Body;
 
-    FVector Forward_Body(1.0, 0.0, 0.0);
-    FVector Up_Body(0.0, 1.0, 0.0);
-    FVector VelocityNormal = Velocity_Body.GetSafeNormal();
-    FVector LiftDir_Body = FVector::CrossProduct(VelocityNormal, Forward_Body);
-    double LiftDirMag = LiftDir_Body.Size();
+    FVector3d Forward_Body(1.0, 0.0, 0.0);
+    FVector3d Up_Body(0.0, 1.0, 0.0);
+    FVector3d VelocityNormal = Velocity_Body.GetSafeNormal();
+    FVector3d LiftDir_Body = FVector3d::CrossProduct(VelocityNormal, Forward_Body);
+    double LiftDirMag = LiftDir_Body.Length();
     if (LiftDirMag > 0.001)
     {
         LiftDir_Body /= LiftDirMag;
-        LiftDir_Body *= FMath::Sign(FVector::DotProduct(LiftDir_Body, Up_Body));
+        LiftDir_Body *= FMath::Sign(FVector3d::DotProduct(LiftDir_Body, Up_Body));
     }
     else
     {
@@ -212,7 +212,7 @@ FAeroForces UAerodynamicsComponent::ComputeAerodynamicForces(
     Forces.LiftForce_Body = CL * Q_S * LiftDir_Body;
 
     double CyBeta = -1.0;
-    Forces.SideForce_Body = FVector(0.0, 0.0, CyBeta * Beta * Q_S);
+    Forces.SideForce_Body = FVector3d(0.0, 0.0, CyBeta * Beta * Q_S);
 
     Forces.TotalForce_Body = Forces.DragForce_Body + Forces.LiftForce_Body + Forces.SideForce_Body;
     Forces.TotalForce_World = TransformBodyToWorld(Forces.TotalForce_Body, Orientation);
@@ -222,7 +222,7 @@ FAeroForces UAerodynamicsComponent::ComputeAerodynamicForces(
 }
 
 FMomentForces UAerodynamicsComponent::ComputeAerodynamicMoments(
-    const FVector& AngularVelocity_Body,
+    const FVector3d& AngularVelocity_Body,
     const FAeroForces& AeroForces)
 {
     FMomentForces Moments;
@@ -235,13 +235,13 @@ FMomentForces UAerodynamicsComponent::ComputeAerodynamicMoments(
     double p = AngularVelocity_Body.X;
 
     double PitchMomentScalar = (CmAlpha * AeroForces.AngleOfAttack + Cmq * q * ReferenceLength / (2.0 * FMath::Max(AeroForces.DynamicPressure / (0.5 * 1.225 + 1e-10), 1.0))) * Q_S_L;
-    Moments.PitchMoment_Body = FVector(0.0, PitchMomentScalar, 0.0);
+    Moments.PitchMoment_Body = FVector3d(0.0, PitchMomentScalar, 0.0);
 
     double YawMomentScalar = (CnBeta * AeroForces.SideslipAngle + Cnr * r * ReferenceLength / (2.0 * FMath::Max(AeroForces.DynamicPressure / (0.5 * 1.225 + 1e-10), 1.0))) * Q_S_L;
-    Moments.YawMoment_Body = FVector(0.0, 0.0, YawMomentScalar);
+    Moments.YawMoment_Body = FVector3d(0.0, 0.0, YawMomentScalar);
 
     double RollMomentScalar = (ClRollDamping * AeroForces.SideslipAngle + Clp * p * ReferenceSpan / (2.0 * FMath::Max(AeroForces.DynamicPressure / (0.5 * 1.225 + 1e-10), 1.0))) * Q_S_B;
-    Moments.RollMoment_Body = FVector(RollMomentScalar, 0.0, 0.0);
+    Moments.RollMoment_Body = FVector3d(RollMomentScalar, 0.0, 0.0);
 
     Moments.TotalMoment_Body = Moments.PitchMoment_Body + Moments.YawMoment_Body + Moments.RollMoment_Body;
 
@@ -249,7 +249,7 @@ FMomentForces UAerodynamicsComponent::ComputeAerodynamicMoments(
     return Moments;
 }
 
-FVector UAerodynamicsComponent::TransformBodyToWorld(const FVector& BodyVec, const FQuat& Orientation) const
+FVector3d UAerodynamicsComponent::TransformBodyToWorld(const FVector3d& BodyVec, const FQuat4d& Orientation) const
 {
     return Orientation * BodyVec;
 }

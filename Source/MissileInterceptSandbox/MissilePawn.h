@@ -21,8 +21,8 @@ public:
 
     UFUNCTION(BlueprintCallable, Category = "Missile")
     void LaunchMissile(
-        const FVector& LaunchPositionECI,
-        const FVector& LaunchVelocityECI,
+        const FVector3d& LaunchPositionECI,
+        const FVector3d& LaunchVelocityECI,
         double InitialMass,
         double ThrustForce,
         double BurnDuration,
@@ -30,10 +30,13 @@ public:
     );
 
     UFUNCTION(BlueprintCallable, Category = "Missile")
-    FVector GetWorldPositionFromECI() const;
+    FVector3d GetECIPosition() const;
 
     UFUNCTION(BlueprintCallable, Category = "Missile")
-    FQuat GetWorldOrientationFromECI() const;
+    FVector3d GetECIVelocity() const;
+
+    UFUNCTION(BlueprintCallable, Category = "Missile")
+    FQuat4d GetOrientationFromECI() const;
 
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Missile|Components")
     UOrbitalMechanicsComponent* OrbitalMechanics;
@@ -60,7 +63,7 @@ public:
     double ExhaustVelocity = 2943.0;
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Missile|Propulsion")
-    FVector ThrustDirection_Body = FVector(1.0, 0.0, 0.0);
+    FVector3d ThrustDirection_Body = FVector3d(1.0, 0.0, 0.0);
 
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Missile|State")
     bool bIsLaunched = false;
@@ -96,7 +99,10 @@ public:
     double ECIToWorldScale = 0.01;
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Missile|WorldMapping")
-    FVector ECIOffset = FVector::ZeroVector;
+    FVector3d ECIOffset = FVector3d::ZeroVector;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Missile|WorldMapping")
+    double RebaseRadius = 50000.0;
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Missile|Debug")
     bool bDrawTrajectory = true;
@@ -111,12 +117,17 @@ protected:
     virtual void BeginPlay() override;
 
 private:
-    FVector AngularVelocity_Body;
-    FVector PreviousVelocity_ECI;
+    FVector3d AngularVelocity_Body;
+    FVector3d PreviousVelocity_ECI;
+    FVector3d FloatingOrigin_World;
 
     void UpdatePropulsion(double DeltaTime);
     void UpdatePhysicsCoupling(double DeltaTime);
     void UpdateVisuals();
     void UpdateExhaustEffect();
     void DrawDebugTrajectory();
+    void CheckAndRebaseOrigin();
+
+    FVector ECIWorldToWorldPos(const FVector3d& ECIWorld) const;
+    FQuat WorldQuatFromOrientation(const FQuat4d& Orientation) const;
 };

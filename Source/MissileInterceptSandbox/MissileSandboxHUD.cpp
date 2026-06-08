@@ -147,8 +147,8 @@ void AMissileSandboxHUD::DrawForcesPanel()
     DrawText(FString::Printf(TEXT("Sideslip:      %.2f deg"), FMath::RadiansToDegrees(Forces.SideslipAngle)), TextColor.ToFColor(true), TextX, TextY);
     TextY += LineHeight;
 
-    double DragMag = Forces.DragForce_Body.Size();
-    double LiftMag = Forces.LiftForce_Body.Size();
+    double DragMag = Forces.DragForce_Body.Length();
+    double LiftMag = Forces.LiftForce_Body.Length();
     DrawText(FString::Printf(TEXT("Drag Force:    %.1f N"), DragMag), FColor::Red, TextX, TextY);
     TextY += LineHeight;
 
@@ -173,7 +173,7 @@ void AMissileSandboxHUD::DrawOrbitalPanel()
     float TextX = X + PanelPadding;
     float TextY = Y + PanelPadding;
 
-    DrawText(TEXT("=== ORBITAL MECHANICS ==="), TextColor.ToFColor(true), TextX, TextY);
+    DrawText(TEXT("=== ORBITAL MECHANICS (F64) ==="), TextColor.ToFColor(true), TextX, TextY);
     TextY += LineHeight * 1.5f;
 
     DrawText(FString::Printf(TEXT("Pos ECI X:     %.1f m"), State.Position_ECI.X), TextColor.ToFColor(true), TextX, TextY);

@@ -16,10 +16,10 @@ public:
     TSubclassOf<class APawn> DefaultMissileClass;
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "MissileSandbox|Launch")
-    FVector LaunchPositionECI = FVector(6378137.0, 0.0, 0.0);
+    FVector3d LaunchPositionECI = FVector3d(6378137.0, 0.0, 0.0);
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "MissileSandbox|Launch")
-    FVector LaunchVelocityECI = FVector(500.0, 6000.0, 3000.0);
+    FVector3d LaunchVelocityECI = FVector3d(500.0, 6000.0, 3000.0);
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "MissileSandbox|Launch")
     double InitialMass = 30000.0;

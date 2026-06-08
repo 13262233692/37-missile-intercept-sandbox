@@ -2,6 +2,7 @@
 #include "MissileInterceptSandbox.h"
 #include "DrawDebugHelpers.h"
 #include "NiagaraFunctionLibrary.h"
+#include "Kismet/GameplayStatics.h"
 
 AMissilePawn::AMissilePawn()
 {
@@ -16,8 +17,9 @@ AMissilePawn::AMissilePawn()
     ExhaustEffect->SetupAttachment(RootComponent);
     ExhaustEffect->bAutoActivate = false;
 
-    AngularVelocity_Body = FVector::ZeroVector;
-    PreviousVelocity_ECI = FVector::ZeroVector;
+    AngularVelocity_Body = FVector3d::ZeroVector;
+    PreviousVelocity_ECI = FVector3d::ZeroVector;
+    FloatingOrigin_World = FVector3d::ZeroVector;
 }
 
 void AMissilePawn::BeginPlay()
@@ -31,8 +33,8 @@ void AMissilePawn::BeginPlay()
 }
 
 void AMissilePawn::LaunchMissile(
-    const FVector& LaunchPositionECI,
-    const FVector& LaunchVelocityECI,
+    const FVector3d& LaunchPositionECI,
+    const FVector3d& LaunchVelocityECI,
     double InitialMass,
     double InThrustForce,
     double InBurnDuration,
@@ -58,6 +60,8 @@ void AMissilePawn::LaunchMissile(
     bIsThrusting = true;
     MissionTime = 0.0;
     PreviousVelocity_ECI = LaunchVelocityECI;
+
+    FloatingOrigin_World = LaunchPositionECI * ECIToWorldScale;
 
     if (ExhaustEffect)
     {
@@ -87,9 +91,9 @@ void AMissilePawn::UpdatePropulsion(double DeltaTime)
     double MassConsumed = MassFlowRate * DeltaTime;
     CurrentMass = FMath::Max(CurrentMass - MassConsumed, 500.0);
 
-    FQuat CurrentOrientation = GetWorldOrientationFromECI();
-    FVector ThrustDir_World = CurrentOrientation * ThrustDirection_Body;
-    FVector ThrustAccel = (ThrustForce / CurrentMass) * ThrustDir_World;
+    FQuat4d CurrentOrientation = GetOrientationFromECI();
+    FVector3d ThrustDir_World = CurrentOrientation * ThrustDirection_Body;
+    FVector3d ThrustAccel = (ThrustForce / CurrentMass) * ThrustDir_World;
 
     if (OrbitalMechanics)
     {
@@ -103,9 +107,9 @@ void AMissilePawn::UpdatePhysicsCoupling(double DeltaTime)
 
     const FMissileState& State = OrbitalMechanics->GetCurrentState();
     Altitude = OrbitalMechanics->GetAltitudeAboveEllipsoid(State.Position_ECI);
-    Speed = State.Velocity_ECI.Size();
+    Speed = State.Velocity_ECI.Length();
 
-    FQuat Orientation = GetWorldOrientationFromECI();
+    FQuat4d Orientation = GetOrientationFromECI();
     CurrentAeroForces = Aerodynamics->ComputeAerodynamicForces(State.Velocity_ECI, Orientation, Altitude);
     CurrentMoments = Aerodynamics->ComputeAerodynamicMoments(AngularVelocity_Body, CurrentAeroForces);
 
@@ -115,19 +119,19 @@ void AMissilePawn::UpdatePhysicsCoupling(double DeltaTime)
     }
     else
     {
-        FQuat CurrentOrientation = GetWorldOrientationFromECI();
-        FVector ThrustDir_World = CurrentOrientation * ThrustDirection_Body;
-        FVector TotalAccel = (ThrustForce / CurrentMass) * ThrustDir_World + CurrentAeroForces.TotalForce_World / CurrentMass;
+        FQuat4d CurrentOrientation = GetOrientationFromECI();
+        FVector3d ThrustDir_World = CurrentOrientation * ThrustDirection_Body;
+        FVector3d TotalAccel = (ThrustForce / CurrentMass) * ThrustDir_World + CurrentAeroForces.TotalForce_World / CurrentMass;
         OrbitalMechanics->SetExternalAcceleration(TotalAccel);
     }
 
-    if (CurrentMoments.TotalMoment_Body.SizeSquared() > 0.01 && CurrentMass > 0.0)
+    if (CurrentMoments.TotalMoment_Body.SquaredLength() > 0.01 && CurrentMass > 0.0)
     {
         double Ixx = CurrentMass * 100.0;
         double Iyy = CurrentMass * 5000.0;
         double Izz = CurrentMass * 5000.0;
 
-        FVector AngularAccel(
+        FVector3d AngularAccel(
             CurrentMoments.TotalMoment_Body.X / Ixx,
             CurrentMoments.TotalMoment_Body.Y / Iyy,
             CurrentMoments.TotalMoment_Body.Z / Izz
@@ -142,16 +146,48 @@ void AMissilePawn::UpdatePhysicsCoupling(double DeltaTime)
     MachNumber = AtmosphereModel ? AtmosphereModel->ComputeMachNumber(Speed, Altitude) : 0.0;
 }
 
+void AMissilePawn::CheckAndRebaseOrigin()
+{
+    FVector3d ECIWorld = OrbitalMechanics->GetCurrentState().Position_ECI * ECIToWorldScale;
+    FVector3d DeltaFromOrigin = ECIWorld - FloatingOrigin_World;
+    double DistFromOrigin = DeltaFromOrigin.Length();
+
+    if (DistFromOrigin > RebaseRadius)
+    {
+        FloatingOrigin_World = ECIWorld;
+
+        UE_LOG(LogMissileSandbox, Verbose, TEXT("Origin rebased at dist=%.1f from origin"), DistFromOrigin);
+    }
+}
+
+FVector AMissilePawn::ECIWorldToWorldPos(const FVector3d& ECIWorld) const
+{
+    FVector3d RelativeWorld = ECIWorld - FloatingOrigin_World;
+    return FVector(static_cast<float>(RelativeWorld.X),
+                   static_cast<float>(RelativeWorld.Y),
+                   static_cast<float>(RelativeWorld.Z));
+}
+
+FQuat AMissilePawn::WorldQuatFromOrientation(const FQuat4d& Orientation) const
+{
+    return FQuat(static_cast<float>(Orientation.X),
+                 static_cast<float>(Orientation.Y),
+                 static_cast<float>(Orientation.Z),
+                 static_cast<float>(Orientation.W));
+}
+
 void AMissilePawn::UpdateVisuals()
 {
     if (!OrbitalMechanics) return;
 
     const FMissileState& State = OrbitalMechanics->GetCurrentState();
 
-    FVector WorldPos = GetWorldPositionFromECI();
-    FQuat WorldQuat = GetWorldOrientationFromECI();
+    FVector3d ECIWorld = State.Position_ECI * ECIToWorldScale;
+    FVector RenderPos = ECIWorldToWorldPos(ECIWorld);
+    FQuat4d Orientation = GetOrientationFromECI();
+    FQuat RenderQuat = WorldQuatFromOrientation(Orientation);
 
-    SetActorLocationAndRotation(WorldPos, WorldQuat);
+    SetActorLocationAndRotation(RenderPos, RenderQuat);
 }
 
 void AMissilePawn::UpdateExhaustEffect()
@@ -184,12 +220,12 @@ void AMissilePawn::DrawDebugTrajectory()
     if (!bDrawTrajectory) return;
     if (!OrbitalMechanics) return;
 
-    const FMissileState& State = OrbitalMechanics->GetCurrentState();
-    FVector WorldPos = GetWorldPositionFromECI();
+    FVector3d ECIWorld = OrbitalMechanics->GetCurrentState().Position_ECI * ECIToWorldScale;
+    FVector RenderPos = ECIWorldToWorldPos(ECIWorld);
 
     DrawDebugPoint(
         GetWorld(),
-        WorldPos,
+        RenderPos,
         4.0f,
         TrajectoryColor,
         true,
@@ -197,46 +233,52 @@ void AMissilePawn::DrawDebugTrajectory()
     );
 }
 
-FVector AMissilePawn::GetWorldPositionFromECI() const
+FVector3d AMissilePawn::GetECIPosition() const
 {
-    if (!OrbitalMechanics) return GetActorLocation();
-
-    const FMissileState& State = OrbitalMechanics->GetCurrentState();
-    return (State.Position_ECI - ECIOffset) * ECIToWorldScale;
+    if (!OrbitalMechanics) return FVector3d::ZeroVector;
+    return OrbitalMechanics->GetCurrentState().Position_ECI;
 }
 
-FQuat AMissilePawn::GetWorldOrientationFromECI() const
+FVector3d AMissilePawn::GetECIVelocity() const
 {
-    if (!OrbitalMechanics) return GetActorQuat();
+    if (!OrbitalMechanics) return FVector3d::ZeroVector;
+    return OrbitalMechanics->GetCurrentState().Velocity_ECI;
+}
+
+FQuat4d AMissilePawn::GetOrientationFromECI() const
+{
+    if (!OrbitalMechanics) return FQuat4d::Identity;
 
     const FMissileState& State = OrbitalMechanics->GetCurrentState();
-    FVector VelocityDir = State.Velocity_ECI;
-    double VelMag = VelocityDir.Size();
+    FVector3d VelocityDir = State.Velocity_ECI;
+    double VelMag = VelocityDir.Length();
 
     if (VelMag < 1.0)
     {
-        return GetActorQuat();
+        return FQuat4d::Identity;
     }
 
     VelocityDir /= VelMag;
-    FVector Up(0.0, 0.0, 1.0);
+    FVector3d Up(0.0, 0.0, 1.0);
 
-    if (FMath::Abs(FVector::DotProduct(VelocityDir, Up)) > 0.999)
+    if (FMath::Abs(FVector3d::DotProduct(VelocityDir, Up)) > 0.999)
     {
-        Up = FVector(0.0, 1.0, 0.0);
+        Up = FVector3d(0.0, 1.0, 0.0);
     }
 
-    FVector Right = FVector::CrossProduct(VelocityDir, Up).GetSafeNormal();
-    Up = FVector::CrossProduct(Right, VelocityDir).GetSafeNormal();
+    FVector3d Right = FVector3d::CrossProduct(VelocityDir, Up).GetSafeNormal();
+    Up = FVector3d::CrossProduct(Right, VelocityDir).GetSafeNormal();
 
-    FMatrix RotationMatrix(
-        VelocityDir,
-        Up,
-        Right,
+    FMatrix RotMatrix(
+        FVector(VelocityDir.X, VelocityDir.Y, VelocityDir.Z),
+        FVector(Up.X, Up.Y, Up.Z),
+        FVector(Right.X, Right.Y, Right.Z),
         FVector::ZeroVector
     );
 
-    return RotationMatrix.ToQuat();
+    FQuat4d ResultQuat(RotMatrix.ToQuat());
+    ResultQuat.Normalize();
+    return ResultQuat;
 }
 
 void AMissilePawn::Tick(float DeltaTime)
@@ -249,6 +291,7 @@ void AMissilePawn::Tick(float DeltaTime)
 
     UpdatePropulsion(DeltaTime);
     UpdatePhysicsCoupling(DeltaTime);
+    CheckAndRebaseOrigin();
     UpdateVisuals();
     UpdateExhaustEffect();
     DrawDebugTrajectory();

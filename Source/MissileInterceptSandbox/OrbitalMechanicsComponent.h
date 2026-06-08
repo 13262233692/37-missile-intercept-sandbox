@@ -10,13 +10,13 @@ struct FMissileState
     GENERATED_BODY()
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Orbital")
-    FVector Position_ECI = FVector::ZeroVector;
+    FVector3d Position_ECI = FVector3d::ZeroVector;
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Orbital")
-    FVector Velocity_ECI = FVector::ZeroVector;
+    FVector3d Velocity_ECI = FVector3d::ZeroVector;
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Orbital")
-    FVector Acceleration_ECI = FVector::ZeroVector;
+    FVector3d Acceleration_ECI = FVector3d::ZeroVector;
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Orbital")
     double Mass = 30000.0;
@@ -33,22 +33,22 @@ public:
     virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 
     UFUNCTION(BlueprintCallable, Category = "Orbital")
-    void InitializeState(const FVector& InitialPositionECI, const FVector& InitialVelocityECI, double InitialMass);
+    void InitializeState(const FVector3d& InitialPositionECI, const FVector3d& InitialVelocityECI, double InitialMass);
 
     UFUNCTION(BlueprintCallable, Category = "Orbital")
     const FMissileState& GetCurrentState() const { return CurrentState; }
 
     UFUNCTION(BlueprintCallable, Category = "Orbital")
-    FVector GetGravityAcceleration(const FVector& Position) const;
+    FVector3d GetGravityAcceleration(const FVector3d& Position) const;
 
     UFUNCTION(BlueprintCallable, Category = "Orbital")
-    double GetAltitudeAboveEllipsoid(const FVector& PositionECI) const;
+    double GetAltitudeAboveEllipsoid(const FVector3d& PositionECI) const;
 
     UFUNCTION(BlueprintCallable, Category = "Orbital")
-    double GetGeocentricRadius(const FVector& PositionECI) const;
+    double GetGeocentricRadius(const FVector3d& PositionECI) const;
 
     UFUNCTION(BlueprintCallable, Category = "Orbital")
-    void SetExternalAcceleration(const FVector& Accel) { ExternalAcceleration = Accel; }
+    void SetExternalAcceleration(const FVector3d& Accel) { ExternalAcceleration = Accel; }
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Orbital|Constants")
     double EarthEquatorialRadius = 6378137.0;
@@ -88,13 +88,13 @@ protected:
 
 private:
     FMissileState CurrentState;
-    FVector ExternalAcceleration;
+    FVector3d ExternalAcceleration;
 
-    FVector ComputeTotalAcceleration(const FVector& Position, const FVector& Velocity) const;
-    FVector ComputeCentralGravity(const FVector& Position) const;
-    FVector ComputeJ2Perturbation(const FVector& Position) const;
-    FVector ComputeCoriolisAcceleration(const FVector& Velocity) const;
-    FVector ComputeCentrifugalAcceleration(const FVector& Position) const;
+    FVector3d ComputeTotalAcceleration(const FVector3d& Position, const FVector3d& Velocity) const;
+    FVector3d ComputeCentralGravity(const FVector3d& Position) const;
+    FVector3d ComputeJ2Perturbation(const FVector3d& Position) const;
+    FVector3d ComputeCoriolisAcceleration(const FVector3d& Velocity) const;
+    FVector3d ComputeCentrifugalAcceleration(const FVector3d& Position) const;
 
     void RK4Step(double dt);
 };
